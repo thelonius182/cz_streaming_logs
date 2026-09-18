@@ -16,7 +16,22 @@ proc_gh_logs <- function(pe_log_type) {
   }
 
   # + connect to greenhost ----
-  gh_sess <- ssh_connect("cz@streams.greenhost.nl")
+  # gh_sess <- ssh_connect("cz@streams.greenhost.nl")
+  # gh_sess <- ssh_connect("cz@streams.greenhost.nl", keyfile = "C:/Users/nipper/.ssh/nipper2sgh_rsa")
+
+  gh_sess <- tryCatch({
+    sess <- ssh_connect("cz@streams.greenhost.nl", keyfile = "C:/Users/nipper/.ssh/nipper2sgh_rsa")
+
+    flog.info("SSH-verbinding met streams.greenhost.nl geopend", name = "cz_stats_proc_log")
+
+    sess
+  }, error = function(e) {
+    flog.error("SSH-verbinding met streams.greenhost.nl mislukt: %s",
+               conditionMessage(e),
+               name = "cz_stats_proc_log")
+
+    stop(e)
+  })
 
   gh_cmd <- paste0("ls /var/log/", gh_log_dir, " -lt --time-style=+'%Y-%m-%d %H:%M:%S' | grep access.log | grep gz")
 
@@ -93,6 +108,8 @@ proc_gh_logs <- function(pe_log_type) {
 
     # disconnect from greenhost ----
     ssh_disconnect(session = gh_sess)
+    flog.info("SSH-verbinding met streams.greenhost.nl gesloten", name = "cz_stats_proc_log")
+
 
     # unpack logs ----
     for (cur_log in gh_logs_new$lg_name) {
