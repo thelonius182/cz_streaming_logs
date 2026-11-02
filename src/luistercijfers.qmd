@@ -1,0 +1,222 @@
+---
+title: "Luistercijfers"
+lang: nl
+format:
+  dashboard:
+    embed-resources: true
+execute:
+  echo: false
+---
+
+```{r}
+library(crosstalk)
+library(DT)
+library(plotly)
+
+cijfers <- readRDS(
+  path.expand("~/Documents/cz_stats_data/cz_stats_monthly.RDS")
+)
+
+gedeeld <- SharedData$new(
+  cijfers,
+  key = as.character(seq_len(nrow(cijfers)))
+)
+```
+
+# Maandoverzicht
+
+## {.sidebar}
+
+```{r}
+filter_select(
+  "maand", "Maand", gedeeld,
+  ~source_month,
+  multiple = TRUE
+)
+```
+
+```{r}
+filter_select(
+  "programma", "Programma", gedeeld,
+  ~pgm_title,
+  multiple = TRUE
+)
+```
+
+```{r}
+filter_select(
+  "platform", "Bron", gedeeld,
+  ~stream,
+  multiple = TRUE
+)
+```
+
+Selecteer één of meer waarden.
+Maak een selectie leeg om alle waarden te tonen.
+
+**Leeswijzer**
+
+Luisteraars is de som van `unique_ips` per maand,
+programma en bron. Dezelfde luisteraar kan bij
+meerdere uitzendingen meetellen.
+
+Voor `cz_on_demand` is luisteraars het aangeleverde
+maandcijfer. Uitzenduren en luisteruren zijn daarvoor
+niet beschikbaar.
+
+De grafiek telt de geselecteerde programma’s per maand en bron op.
+Ook daarbij kan dezelfde luisteraar meerdere keren meetellen.
+De zoekbalk in de tabel filtert alleen de tabel.
+
+Een streepje betekent: onbekend of niet van toepassing.
+
+Oktober 2026 bevat gegevens tot en met 25 oktober
+om 13:00.
+
+## Column
+
+### Luisteraars per maand
+
+```{r}
+plot_ly(
+  x = character(),
+  y = numeric(),
+  type = "scatter",
+  mode = "lines+markers"
+) |>
+  config(displaylogo = FALSE, responsive = TRUE) |>
+  htmlwidgets::onRender(
+    '
+    function(el, x, data) {
+      const rowsJson = Array.isArray(data.rows_json) ? data.rows_json[0] : data.rows_json;
+      const rows = JSON.parse(rowsJson);
+      const months = Array.from(new Set(rows.map(r => r.source_month))).sort();
+      const streams = Array.from(new Set(rows.map(r => r.stream))).sort();
+      const colors = [
+        "#0072B2", "#D55E00", "#009E73", "#CC79A7", "#E69F00",
+        "#56B4E9", "#332288", "#882255", "#44AA99", "#999933",
+        "#AA4499", "#661100", "#6699CC", "#888888", "#117733",
+        "#DDCC77", "#CC6677", "#AA4466", "#4477AA", "#228833",
+        "#AA3377"
+      ];
+
+      if (el.czFilterHandle) el.czFilterHandle.close();
+      const group = Array.isArray(data.group) ? data.group[0] : data.group;
+      const handle = new crosstalk.FilterHandle(group);
+      el.czFilterHandle = handle;
+
+      function draw(keys) {
+        const allowed = keys == null ? null : new Set(keys.map(String));
+        const selected = rows.filter((r, i) =>
+          allowed === null || allowed.has(String(i + 1))
+        );
+        const selectedMonths = months.filter(month =>
+          selected.some(r => r.source_month === month)
+        );
+        const traces = streams.filter(stream =>
+          selected.some(r => r.stream === stream)
+        ).map(stream => {
+          const totals = new Map();
+          selected.filter(r => r.stream === stream).forEach(r => {
+            const old = totals.get(r.source_month) || {sum: 0, missing: false};
+            if (r.unique_ips == null || !Number.isFinite(Number(r.unique_ips))) {
+              old.missing = true;
+            } else {
+              old.sum += Number(r.unique_ips);
+            }
+            totals.set(r.source_month, old);
+          });
+          return {
+            type: "scatter",
+            mode: "lines+markers",
+            name: stream,
+            x: selectedMonths,
+            y: selectedMonths.map(month => {
+              const total = totals.get(month);
+              return !total || total.missing ? null : total.sum;
+            }),
+            connectgaps: false,
+            line: {color: colors[streams.indexOf(stream) % colors.length]},
+            hovertemplate: "%{x}<br>Luisteraars: %{y:,.0f}<extra>%{fullData.name}</extra>"
+          };
+        });
+        const layout = {
+          margin: {l: 70, r: 20, t: 20, b: 110},
+          xaxis: {
+            title: {text: "Maand"},
+            type: "category",
+            categoryorder: "array",
+            categoryarray: selectedMonths,
+            tickangle: -45
+          },
+          yaxis: {title: {text: "Luisteraars (som)"}, rangemode: "tozero"},
+          legend: {orientation: "h", y: -0.45},
+          separators: ",.",
+          hovermode: "closest",
+          annotations: selected.length ? [] : [{
+            text: "Geen gegevens voor deze selectie",
+            x: 0.5, y: 0.5, xref: "paper", yref: "paper", showarrow: false
+          }]
+        };
+        Plotly.react(el, traces, layout, {displaylogo: false, responsive: true});
+      }
+
+      handle.on("change", function(event) { draw(event.value); });
+      draw(handle.filteredKeys);
+    }
+    ',
+    data = list(
+      rows_json = as.character(jsonlite::toJSON(
+        as.data.frame(cijfers),
+        dataframe = "rows",
+        auto_unbox = TRUE,
+        na = "null"
+      )),
+      group = gedeeld$groupName()
+    )
+  )
+```
+
+### Cijfers
+
+```{r}
+datatable(
+  gedeeld,
+  rownames = FALSE,
+  selection = "none",
+  colnames = c(
+    "Maand", "Programma", "Platform",
+    "Luisteraars", "Uitzenduren", "Luisteruren"
+  ),
+  options = list(
+    pageLength = 25,
+    lengthMenu = c(10, 25, 50, 100),
+    scrollX = TRUE,
+    order = list(list(0, "desc"), list(1, "asc")),
+    columnDefs = list(
+      list(targets = c(3, 4, 5), defaultContent = "\u2014")
+    ),
+    language = list(
+      search = "Zoeken:",
+      lengthMenu = "Toon _MENU_ rijen",
+      info = "_START_–_END_ van _TOTAL_ rijen",
+      infoEmpty = "Geen rijen",
+      infoFiltered = "(uit _MAX_ rijen)",
+      zeroRecords = "Geen resultaten",
+      emptyTable = "Geen gegevens",
+      paginate = list(
+        first = "Eerste",
+        previous = "Vorige",
+        "next" = "Volgende",
+        last = "Laatste"
+      )
+    )
+  )
+) |>
+  formatRound(
+    columns = c("bc_hours", "tot_hours"),
+    digits = 1,
+    mark = ".",
+    dec.mark = ","
+  )
+```

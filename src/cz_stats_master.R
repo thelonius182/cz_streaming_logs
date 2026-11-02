@@ -33,6 +33,10 @@ stats_flr_reports <- str_glue("{stats_flr}/reports")
 # >> MARK ----
 # Execute manually upto this point, then store salsa_stats_all_pgms.txt from /mnt/muw/cz_stats_wpdata/ into 
 # {stats_flr} and continue from here
+#     !! when running 'get the logs' on nipper-pc, also:
+#       - copy titel-genre koppeling.txt from /mnt/muw/cz_stats_wpdata/ to {stats_flr}
+#       - copy cz_log_limits.RDS from [nipper C:\]cz_salsa\r_proj_develop\cz_streaming_logs\ 
+#              to /home/lon/R_projects/cz_streaming_logs/
 # - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
 # prep hourly titles ----
@@ -101,7 +105,7 @@ titles_by_pgm_start.all <- read_tsv(str_glue("{stats_flr}/salsa_stats_all_pgms.t
                                pgm_title == "The sound of movies" ~ "The Sound of Movies",
                                pgm_title == "Tussen droom en daad" ~ "Tussen Droom en Daad",
                                pgm_title == "UUR 23: Spinning the Blues / Popart Live!" ~ "Spinning the Blues",
-                               pgm_title == "Vocal Jazz" ~ "Vocale Jazz",
+                               pgm_title == "Vocale Jazz" ~ "Vocal Jazz",
                                pgm_title == "Wereldmuziek NL" ~ "Wereldmuziek NL!",
                                pgm_title == "Wereldmuze" ~ "WereldMuze",
                                pgm_title == "X-rated" ~ "X-Rated",
@@ -121,6 +125,10 @@ if (!dir_exists(stats_flr_reports)) {
   
   # . known periods logged ----
   cz_log_limits <- read_rds(file = "cz_log_limits.RDS") 
+  
+  # . rename from nipper
+  cz_log_limits <- cz_log_limits |> 
+    mutate(cz_log_dir = str_replace(cz_log_dir, "C:/Users/nipper/Documents/ghlogs", "/home/lon/Documents"))
   
   # . CHANNEL logs ----
   cz_log_list <- cz_log_limits |> 
@@ -222,6 +230,13 @@ if (!dir_exists(stats_flr_reports)) {
 
 flog.info(paste0("line count streams = ", nrow(cz_stats_cha.1a)), name = "statslog")
 flog.info(paste0("line count rod's = ", nrow(cz_stats_rod.2)), name = "statslog")
+
+# Scherzo ----
+scherzo_n_sessions <- cz_stats_rod.2 |> filter(str_detect(lg_audio_file, "Scherzo")) |> nrow()
+scherzo_unique_ips_month <- cz_stats_rod.2 |> filter(str_detect(lg_audio_file, "Scherzo")) |> 
+  select(ip_address) |> distinct() |> nrow()
+scherzo_unique_ips_pgm <- cz_stats_rod.2 |> filter(str_detect(lg_audio_file, "Scherzo")) |> 
+  select(program = lg_audio_file, ip_address) |> distinct() |> group_by(program) |> summarise(unique_listeners = n())
 
 # link stream names ----
 cz_wj_streams <- read_tsv(cz_stats_cfg$cz_wj_streams, col_types = cols(.default = "c"))
@@ -351,6 +366,16 @@ writeData(wb, cz_sheet, cz_stats_merged)
 datetime_style <- createStyle(numFmt = "yyyy-mm-dd hh:mm")
 addStyle(wb, cz_sheet, style = datetime_style, rows = 2:(1 + nrow(cz_stats_merged)), cols = 1, gridExpand = TRUE)
 saveWorkbook(wb, str_glue("{stats_flr_reports}/cz_stats_merged{report_title_sfx}.xlsx"), overwrite = TRUE)
+
+# prepare Scherzo ----
+write_tsv(scherzo_n_sessions |> as_tibble(), str_glue("{stats_flr_reports}/scherzo_n_sessions{report_title_sfx}.tsv"))
+write_tsv(scherzo_unique_ips_month |> as_tibble(), str_glue("{stats_flr_reports}/scherzo_unique_ips_month{report_title_sfx}.tsv"))
+wb <- createWorkbook()
+cz_sheet <- "Scherzo"
+addWorksheet(wb, cz_sheet)
+writeData(wb, cz_sheet, scherzo_unique_ips_pgm)
+saveWorkbook(wb, str_glue("{stats_flr_reports}/scherzo_unique_ips_pgm{report_title_sfx}.xlsx"), overwrite = TRUE)
+
 
 # create pdf's ----
 # . live-streams ----
@@ -504,7 +529,7 @@ sf_flr_a <- lubridate::stamp("1985-07", locale = "nl_NL.utf8", orders = "ym", qu
 sf_flr_b <- lubridate::stamp("juli", locale = "nl_NL.utf8", orders = "m", quiet = TRUE)
 flr_a <- sf_flr_a(cz_reporting_day_one)
 flr_b <- sf_flr_b(cz_reporting_day_one)
-gd_parent_flr_chr <- "Statistieken/luistercijfers_2025/"
+gd_parent_flr_chr <- "Statistieken/luistercijfers_2026/"
 gd_parent_flr <- drive_get(path = gd_parent_flr_chr)
 drive_mkdir(str_glue("{flr_a}, {flr_b}"), path = gd_parent_flr)
 gd_flr <- drive_get(path = str_glue("{gd_parent_flr_chr}{flr_a}, {flr_b}"))
@@ -516,3 +541,6 @@ walk(stats_files, ~ drive_upload(.x, path = gd_flr_id, type = "application/pdf")
 stats_files <- list.files(str_glue("{stats_flr}/reports"), full.names = TRUE, pattern = "\\.xlsx$")
 walk(stats_files, ~ drive_upload(.x, path = gd_flr_id, 
                                  type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+
+stats_files <- list.files(str_glue("{stats_flr}/reports"), full.names = TRUE, pattern = "\\.tsv$")
+walk(stats_files, ~ drive_upload(.x, path = gd_flr_id, type = "spreadsheet"))
