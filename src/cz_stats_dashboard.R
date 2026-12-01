@@ -1,5 +1,4 @@
-library(tidyverse)
-library(lubridate)
+pacman::p_load(tidyverse, lubridate)
 
 data_dir <- path.expand("~/Documents/cz_stats_data")
 
@@ -59,7 +58,7 @@ sum_complete <- function(x) {
   if (anyNA(x)) NA_real_ else sum(x)
 }
 
-# Aggregeer per maand, programma en platform.
+# Aggregeer per maand, programma en bron.
 # Voor OnDemand blijven uitzenduren en luisteruren buiten beschouwing.
 # unique_ips is een som van de aangeleverde cijfers, geen ontdubbeld bereik.
 cz_stats_monthly <- cz_stats_12m |>

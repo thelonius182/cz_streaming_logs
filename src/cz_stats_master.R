@@ -1,9 +1,15 @@
 # - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 # 1. adjust `current_month` in config.yaml
-# 2. on AnyDesk/Nipper-pc:
+# 2. on Nipper-pc:
 #     a. run C:\Users\nipper\Documents\cz_queries > cz_wj_stats_hourly_titles.sql
 #     b. export as tab-sep file from MySQL Workbench as `salsa_stats_all_pgms.txt` (sic) into g:\salsa
-#     c. download to UBU-VM into C:\u2\muziekweb_downloads\cz_stats_wpdata >> /mnt/muw/cz_stats_wpdata/
+#        then copy to UBU-VM C:\u2\muziekweb_downloads\cz_stats_wpdata\cz_streaming_logs
+#     c. copy this month's raw logs from [Nipper] C:\Users\nipper\Documents\ghlogs\cz_streaming_logs 
+#                                   to   [Win-11] C:\u2\muziekweb_downloads\cz_stats_wpdata\cz_streaming_logs
+#                                        which is shared as [UBU-VM] /mnt/muw/cz_stats_wpdata/
+#                                        and then move to   [UBU-VM] /home/lon/Documents/cz_streaming_logs/
+#     d. copy cz_log_limits.RDS from [nipper] C:\cz_salsa\r_proj_develop\cz_streaming_logs\ 
+#          to [UBU-VM] /home/lon/R_projects/cz_streaming_logs/
 # 3. run this script manually up to the ">> MARK" mark.
 # - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
@@ -35,8 +41,6 @@ stats_flr_reports <- str_glue("{stats_flr}/reports")
 # {stats_flr} and continue from here
 #     !! when running 'get the logs' on nipper-pc, also:
 #       - copy titel-genre koppeling.txt from /mnt/muw/cz_stats_wpdata/ to {stats_flr}
-#       - copy cz_log_limits.RDS from [nipper C:\]cz_salsa\r_proj_develop\cz_streaming_logs\ 
-#              to /home/lon/R_projects/cz_streaming_logs/
 # - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 
 # prep hourly titles ----
@@ -256,11 +260,6 @@ cz_stats_cha.2 <- cz_stats_cha.1a |> mutate(stream = paste0(str_to_lower(bc_src)
 # . set data.table cha-stats ----
 dt_cz_stats_cha <- as.data.table(cz_stats_cha.2) # |> filter(str_detect(stream, "live_stream$")))
 
-# load hourly titles ----
-# titles_by_pgm_start.cur_mnth <- read_tsv(str_glue("{stats_flr}/hourly_titles.txt"), 
-#                               col_types = cols(.default = "c")) |> 
-#   rename(pgm_start = pgmStart, pgm_stop = pgmStop, pgm_title = pgmTitle)
-
 # . add theme channels ----
 titles_tk <- read_tsv(str_glue("{cz_stats_cfg$stats_data_home}/titles_theme_channels.tsv"), 
                              col_names = c("pgm_title", "post_type"),
@@ -311,16 +310,6 @@ cz_stats_sessions_cha <- result_info |>
   select(-secs_sum, -tot_hours_max) |> arrange(pgm_title, station, bc_from) |> rename(stream = station) |> 
   mutate(pgm_title = if_else(str_detect(pgm_title, "themakana"), "themakanaal", pgm_title))
 
-# link rod-streams ----
-# rod_stream_order <- c("on_demand_cz", "concertpodium", "on_demand_woj")
-# cz_stats_rod.3 <- count_listeners(log_data = cz_stats_rod.2) |> filter(session_hour < cz_reporting_stop) 
-# cz_stats_sessions_rod <- cz_stats_rod.3 |> 
-#   mutate(stream = factor(stream, levels = rod_stream_order)) |> 
-#   arrange(session_hour, stream) |> 
-#   rename(bc_from = session_hour, unique_ips = unique_listener_count) |> 
-#   mutate(pgm_title = NA_character_, tot_hours = NA_real_, bc_hours = 1) |> 
-#   select(pgm_title, stream, bc_from, bc_hours, unique_ips, tot_hours)
-  
 # link stats and reorder ----
 merged_stream_order <- c("cz_live_stream", "woj_live_stream", "cz_on_demand", "woj_on_demand",
                          "themakanaal_bach", "themakanaal_barok", "themakanaal_chanson", "themakanaal_film",
@@ -376,171 +365,6 @@ addWorksheet(wb, cz_sheet)
 writeData(wb, cz_sheet, scherzo_unique_ips_pgm)
 saveWorkbook(wb, str_glue("{stats_flr_reports}/scherzo_unique_ips_pgm{report_title_sfx}.xlsx"), overwrite = TRUE)
 
-
-# create pdf's ----
-# . live-streams ----
-# cz_stats_merged_a <- cz_stats_merged |> filter(str_detect(pgm_title, "Droom"))
-cz_stats_merged_a <- cz_stats_merged |> filter(!pgm_title %in% c("on_demand", "themakanaal"))
-
-for (cur_title in unique(cz_stats_merged_a$pgm_title)) {
-  cat("Rendering:", cur_title, "\n")
-  
-  cz_summary <- cz_stats_merged |>
-    filter(pgm_title == cur_title) |>
-    mutate(
-      date = as_date(bc_from),
-      time = format(bc_from, "%H:%M"),
-      weekday = lubridate::wday(date, label = TRUE, abbr = FALSE, locale = "nl_NL.utf8"), 
-      weekday = if_else(is.na(weekday), "RoD_maand", weekday),
-      ordered = "A"
-    ) |>
-    select(weekday, date, time, stream, bc_hours, unique_ips, tot_hours, ordered)
-  
-  cz_total <- cz_summary |>
-    summarise(
-      weekday = "TOTAAL",
-      date = as.Date(NA),
-      time = "",
-      stream = "",
-      bc_hours = sum(bc_hours, na.rm = TRUE),
-      unique_ips = sum(unique_ips, na.rm = TRUE),
-      tot_hours = sum(tot_hours, na.rm = TRUE),
-      ordered = "B"
-    )
-  
-  cz_final <- bind_rows(cz_summary, cz_total) |> 
-    mutate(
-      date = if_else(weekday %in% c("TOTAAL", "RoD_maand"), "", as.character(date)),
-      time = if_else(weekday %in% c("TOTAAL", "RoD_maand"), "", as.character(time)),
-      bc_hours = format(bc_hours, big.mark = ".", decimal.mark = ",", scientific = FALSE),
-      unique_ips = format(unique_ips, big.mark = ".", decimal.mark = ",", scientific = FALSE),
-      tot_hours = format(tot_hours, big.mark = ".", decimal.mark = ",", scientific = FALSE),
-      stream = factor(stream, levels = merged_stream_order)
-    ) |> 
-    arrange(ordered, weekday, date, time, stream) |> 
-    select(-ordered) |> 
-    rename(dag = weekday, datum = date, tijd = time, uitzenduren = bc_hours, 
-           luisteraars = unique_ips, luisteruren = tot_hours) |> 
-    mutate(uitzending = str_glue("{datum}  {tijd}"),
-           uitzenduren = str_remove(uitzenduren, " ?NA"),
-           luisteruren = str_remove(luisteruren, " ?NA"),
-           stream = if_else(is.na(stream), "", stream)) |> 
-    select(dag, uitzending, everything(), -datum, -tijd)
-  
-  print(nrow(cz_final))
-  
-  # Render PDF using Rmd template
-  render(
-    input = "cz_stats_report_pgm.Rmd",
-    output_file = str_glue("{cur_title}{report_title_sfx}.pdf"),
-    output_dir = stats_flr_reports,
-    params = list(
-      title = str_glue("{cur_title}{report_title_sfx}"),
-      data = cz_final
-    ),
-    envir = new.env(parent = globalenv())  # avoid variable leakage
-  )
-}
-
-# . themakanalen ----
-cat("Compiling themakanalen\n")
-cz_summary <- cz_stats_merged |> filter(pgm_title == "themakanaal") |>
-  mutate(ordered = "A",
-         bc_hours = if_else(stream == "overige_themakanalen", 16 * bc_hours, bc_hours)) |> 
-  select(stream, bc_hours, unique_ips, tot_hours, ordered)
-
-cz_total <- cz_summary |>
-  summarise(
-    stream = "TOTAAL",
-    bc_hours = sum(bc_hours),
-    unique_ips = sum(unique_ips),
-    tot_hours = sum(tot_hours),
-    ordered = "B"
-  )
-
-cz_final_tk <- bind_rows(cz_summary, cz_total) |> 
-  mutate(
-    tot_hours = round(tot_hours, -1),  # round to nearest 10
-    tot_hours = format(tot_hours, big.mark = ".", decimal.mark = ",", scientific = FALSE),
-    unique_ips = as.numeric(unique_ips),  # convert from character (if needed)
-    unique_ips = round(unique_ips, -1),
-    unique_ips = format(unique_ips, big.mark = ".", decimal.mark = ",", scientific = FALSE),
-    # unique_ips = if_else(stream == "TOTAAL", "", unique_ips),
-    bc_hours = format(bc_hours, big.mark = ".", decimal.mark = ",", scientific = FALSE)) |> 
-  arrange(ordered) |> select(-ordered) |> 
-  rename(uitzenduren = bc_hours,
-         luisteraars = unique_ips,
-         luisteruren = tot_hours)
-
-# # . on-demand ----
-# cat("Compiling OnDemand\n")
-# cz_summary <- cz_stats_merged |> filter(pgm_title == "on_demand") |>
-#   mutate(bc_from = as_date(bc_from)) |> 
-#   group_by(bc_from) |> summarise(bc_hours = sum(bc_hours),
-#                                  total_ips = sum(unique_ips)) |> ungroup() |> 
-#   mutate(stream = "on-demand") |> select(stream, everything())
-# 
-# 
-# n_rand <- cz_summary |> nrow()
-# tot_h_col <- runif(n = n_rand, min = 0.3, max = 0.7) |> as_tibble()
-# cz_summary <- bind_cols(cz_summary, tot_h_col) |> rename(multiplier = value) |> 
-#   mutate(tot_hours = total_ips * multiplier, ordered = "A") |> select(-multiplier)
-# 
-# cz_total <- cz_summary |>
-#   summarise(
-#     stream = "TOTAAL",
-#     bc_from = NA_Date_,
-#     bc_hours = sum(bc_hours),
-#     total_ips = sum(as.numeric(total_ips)),
-#     tot_hours = sum(tot_hours),
-#     ordered = "B"
-#   )
-# 
-# cz_final_rod <- bind_rows(cz_summary, cz_total) |> 
-#   mutate(
-#     total_ips = round(total_ips, -1),
-#     total_ips = format(total_ips, big.mark = ".", decimal.mark = ",", scientific = FALSE),
-#     tot_hours = round(tot_hours, -1),  # round to nearest 10
-#     tot_hours = format(tot_hours, big.mark = ".", decimal.mark = ",", scientific = FALSE),
-#     bc_hours = format(bc_hours, big.mark = ".", decimal.mark = ",", scientific = FALSE),
-#     bc_from = if_else(stream == "TOTAAL", "", as.character(bc_from))) |> 
-#   arrange(ordered) |> select(-ordered) |> 
-#   rename(dag = bc_from, uitzendingen = bc_hours, luisteraars = total_ips, luisteruren = tot_hours)
-
 # . unique IP's ----
 unique_ips <- unique(c(unique(cz_stats_rod.2$ip_address), unique(cz_stats_cha.1a$lg_ip))) |> length()
-
-# . rendering ----
-render(
-  input = "cz_stats_report_tk.Rmd",
-  output_file = str_glue("Themakanalen{report_title_sfx}.pdf"),
-  output_dir = stats_flr_reports,
-  params = list(
-    title = str_glue("Themakanalen{report_title_sfx}"),
-    data_tk = cz_final_tk,
-    data_ips = unique_ips
-  ),
-  envir = new.env(parent = globalenv())  # avoid variable leakage
-)
-
-# upload GD ----
-drive_auth(cache = ".secrets", email = "cz.teamservice@gmail.com")
-sf_flr_a <- lubridate::stamp("1985-07", locale = "nl_NL.utf8", orders = "ym", quiet = TRUE)
-sf_flr_b <- lubridate::stamp("juli", locale = "nl_NL.utf8", orders = "m", quiet = TRUE)
-flr_a <- sf_flr_a(cz_reporting_day_one)
-flr_b <- sf_flr_b(cz_reporting_day_one)
-gd_parent_flr_chr <- "Statistieken/luistercijfers_2026/"
-gd_parent_flr <- drive_get(path = gd_parent_flr_chr)
-drive_mkdir(str_glue("{flr_a}, {flr_b}"), path = gd_parent_flr)
-gd_flr <- drive_get(path = str_glue("{gd_parent_flr_chr}{flr_a}, {flr_b}"))
-gd_flr_id <- as_id(gd_flr)
-
-stats_files <- list.files(str_glue("{stats_flr}/reports"), full.names = TRUE, pattern = "\\.pdf$")
-walk(stats_files, ~ drive_upload(.x, path = gd_flr_id, type = "application/pdf"))
-
-stats_files <- list.files(str_glue("{stats_flr}/reports"), full.names = TRUE, pattern = "\\.xlsx$")
-walk(stats_files, ~ drive_upload(.x, path = gd_flr_id, 
-                                 type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
-
-stats_files <- list.files(str_glue("{stats_flr}/reports"), full.names = TRUE, pattern = "\\.tsv$")
-walk(stats_files, ~ drive_upload(.x, path = gd_flr_id, type = "spreadsheet"))
+write_rds(tibble(unique_ips = unique_ips), str_glue("{stats_flr}/cz_stats_unique_ips.RDS"))
