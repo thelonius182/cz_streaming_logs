@@ -60,7 +60,7 @@ Maak een selectie leeg om alle waarden te tonen.
 
 **Leeswijzer**
 
-Luisteraars is de som van `unique_ips` per maand,
+Luisteraars (som) is `unique_ips_sum` per maand,
 programma en bron. Dezelfde luisteraar kan bij
 meerdere uitzendingen meetellen.
 
@@ -133,10 +133,10 @@ plot_ly(
           const totals = new Map();
           selected.filter(r => r.stream === stream).forEach(r => {
             const old = totals.get(r.source_month) || {sum: 0, missing: false};
-            if (r.unique_ips == null || !Number.isFinite(Number(r.unique_ips))) {
+            if (r.unique_ips_sum == null || !Number.isFinite(Number(r.unique_ips_sum))) {
               old.missing = true;
             } else {
-              old.sum += Number(r.unique_ips);
+              old.sum += Number(r.unique_ips_sum);
             }
             totals.set(r.source_month, old);
           });
@@ -151,7 +151,7 @@ plot_ly(
             }),
             connectgaps: false,
             line: {color: colors[streams.indexOf(stream) % colors.length]},
-            hovertemplate: "%{x}<br>Luisteraars: %{y:,.0f}<extra>%{fullData.name}</extra>"
+            hovertemplate: "%{x}<br>Luisteraars (som): %{y:,.0f}<extra>%{fullData.name}</extra>"
           };
         });
         const exactValues = selectedMonths.map(month => {
@@ -225,7 +225,7 @@ datatable(
   selection = "none",
   colnames = c(
     "Maand", "Programma", "Platform",
-    "Luisteraars", "Uitzenduren", "Luisteruren"
+    "Luisteraars (som)", "Uitzenduren", "Luisteruren"
   ),
   options = list(
     pageLength = 25,

@@ -86,10 +86,10 @@ sum_complete <- function(x) {
 
 # Aggregeer per maand, programma en bron.
 # Voor OnDemand blijven uitzenduren en luisteruren buiten beschouwing.
-# unique_ips is een som van de aangeleverde cijfers, geen ontdubbeld bereik.
+# unique_ips_sum is een som van de aangeleverde cijfers, geen ontdubbeld bereik.
 cz_stats_monthly <- cz_stats_12m |>
   summarise(
-    unique_ips = sum_complete(unique_ips),
+    unique_ips_sum = sum_complete(unique_ips),
     bc_hours = if (first(stream) == "cz_on_demand") {
       NA_real_
     } else {
