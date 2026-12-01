@@ -60,7 +60,7 @@ Maak een selectie leeg om alle waarden te tonen.
 
 **Leeswijzer**
 
-Luisteraars (som) is `unique_ips_sum` per maand,
+Luisteraars is de som van de aangeleverde cijfers (`unique_ips_sum`) per maand,
 programma en bron. Dezelfde luisteraar kan bij
 meerdere uitzendingen meetellen.
 
@@ -70,7 +70,7 @@ niet beschikbaar.
 
 De grafiek telt de geselecteerde programma’s per maand en bron op.
 Ook daarbij kan dezelfde luisteraar meerdere keren meetellen.
-De dikke zwarte lijn met ruitvormige punten toont het exacte aantal
+De grijze gestippelde lijn met ruitvormige punten toont het exacte aantal
 unieke luisteraars per maand over alle bronnen en programma’s samen.
 Deze reeks volgt alleen de maandselectie; bij een selectie op programma
 of bron blijft het totale maandbereik als referentie zichtbaar.
@@ -143,7 +143,7 @@ plot_ly(
           return {
             type: "scatter",
             mode: "lines+markers",
-            name: "Luisteraars (som) · " + stream,
+            name: stream,
             x: selectedMonths,
             y: selectedMonths.map(month => {
               const total = totals.get(month);
@@ -151,7 +151,7 @@ plot_ly(
             }),
             connectgaps: false,
             line: {color: colors[streams.indexOf(stream) % colors.length]},
-            hovertemplate: "%{x}<br>Luisteraars (som): %{y:,.0f}<extra>%{fullData.name}</extra>"
+            hovertemplate: "%{x}<br>Luisteraars: %{y:,.0f}<extra>%{fullData.name}</extra>"
           };
         });
         const exactValues = selectedMonths.map(month => {
@@ -166,9 +166,9 @@ plot_ly(
           x: selectedMonths,
           y: exactValues,
           connectgaps: false,
-          line: {color: "#111111", width: 4},
+          line: {color: "#808080", width: 3, dash: "dot"},
           marker: {
-            color: "#111111", size: 10, symbol: "diamond",
+            color: "#808080", size: 10, symbol: "diamond",
             line: {color: "#FFFFFF", width: 1}
           },
           hovertemplate: "%{x}<br>Unieke luisteraars: %{y:,.0f}<extra>Exact maandtotaal · alle bronnen en programma’s</extra>"
@@ -225,7 +225,7 @@ datatable(
   selection = "none",
   colnames = c(
     "Maand", "Programma", "Platform",
-    "Luisteraars (som)", "Uitzenduren", "Luisteruren"
+    "Luisteraars", "Uitzenduren", "Luisteruren"
   ),
   options = list(
     pageLength = 25,
