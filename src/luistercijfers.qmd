@@ -17,6 +17,10 @@ cijfers <- readRDS(
   path.expand("~/Documents/cz_stats_data/cz_stats_monthly.RDS")
 )
 
+unieke_luisteraars <- readRDS(
+  path.expand("~/Documents/cz_stats_data/cz_stats_unique_ips_monthly.RDS")
+)
+
 gedeeld <- SharedData$new(
   cijfers,
   key = as.character(seq_len(nrow(cijfers)))
@@ -56,7 +60,7 @@ Maak een selectie leeg om alle waarden te tonen.
 
 **Leeswijzer**
 
-Luisteraars is de som van `unique_ips` per maand,
+Luisteraars is de som van de aangeleverde cijfers (`unique_ips_sum`) per maand,
 programma en bron. Dezelfde luisteraar kan bij
 meerdere uitzendingen meetellen.
 
@@ -66,6 +70,10 @@ niet beschikbaar.
 
 De grafiek telt de geselecteerde programma’s per maand en bron op.
 Ook daarbij kan dezelfde luisteraar meerdere keren meetellen.
+De grijze gestippelde lijn met ruitvormige punten toont het exacte aantal
+unieke luisteraars per maand over alle bronnen en programma’s samen.
+Deze reeks volgt alleen de maandselectie; bij een selectie op programma
+of bron blijft het totale maandbereik als referentie zichtbaar.
 De zoekbalk in de tabel filtert alleen de tabel.
 
 Een streepje betekent: onbekend of niet van toepassing.
@@ -90,6 +98,9 @@ plot_ly(
     function(el, x, data) {
       const rowsJson = Array.isArray(data.rows_json) ? data.rows_json[0] : data.rows_json;
       const rows = JSON.parse(rowsJson);
+      const uniqueJson = Array.isArray(data.unique_json) ? data.unique_json[0] : data.unique_json;
+      const uniqueRows = JSON.parse(uniqueJson);
+      const uniqueTotals = new Map(uniqueRows.map(r => [r.source_month, r.unique_ips]));
       const months = Array.from(new Set(rows.map(r => r.source_month))).sort();
       const streams = Array.from(new Set(rows.map(r => r.stream))).sort();
       const colors = [
@@ -110,8 +121,11 @@ plot_ly(
         const selected = rows.filter((r, i) =>
           allowed === null || allowed.has(String(i + 1))
         );
+        // De exacte maandtotalen volgen uitsluitend de maandselectie.
+        const monthInput = document.querySelector("#maand select");
+        const activeMonths = monthInput && monthInput.selectize ? monthInput.selectize.items : [];
         const selectedMonths = months.filter(month =>
-          selected.some(r => r.source_month === month)
+          activeMonths.length === 0 || activeMonths.includes(month)
         );
         const traces = streams.filter(stream =>
           selected.some(r => r.stream === stream)
@@ -119,10 +133,10 @@ plot_ly(
           const totals = new Map();
           selected.filter(r => r.stream === stream).forEach(r => {
             const old = totals.get(r.source_month) || {sum: 0, missing: false};
-            if (r.unique_ips == null || !Number.isFinite(Number(r.unique_ips))) {
+            if (r.unique_ips_sum == null || !Number.isFinite(Number(r.unique_ips_sum))) {
               old.missing = true;
             } else {
-              old.sum += Number(r.unique_ips);
+              old.sum += Number(r.unique_ips_sum);
             }
             totals.set(r.source_month, old);
           });
@@ -140,6 +154,26 @@ plot_ly(
             hovertemplate: "%{x}<br>Luisteraars: %{y:,.0f}<extra>%{fullData.name}</extra>"
           };
         });
+        const exactValues = selectedMonths.map(month => {
+          const value = uniqueTotals.get(month);
+          return value == null ? null : Number(value);
+        });
+        traces.push({
+          type: "scatter",
+          mode: "lines+markers",
+          name: "Unieke luisteraars (exact, alle bronnen)",
+          legendrank: 0,
+          x: selectedMonths,
+          y: exactValues,
+          connectgaps: false,
+          line: {color: "#808080", width: 3, dash: "dot"},
+          marker: {
+            color: "#808080", size: 10, symbol: "diamond",
+            line: {color: "#FFFFFF", width: 1}
+          },
+          hoverlabel: {font: {color: "#FFFFFF"}},
+          hovertemplate: "%{x}<br>Unieke luisteraars: %{y:,.0f}<extra>Exact maandtotaal · alle bronnen en programma’s</extra>"
+        });
         const layout = {
           margin: {l: 70, r: 20, t: 20, b: 110},
           xaxis: {
@@ -149,11 +183,11 @@ plot_ly(
             categoryarray: selectedMonths,
             tickangle: -45
           },
-          yaxis: {title: {text: "Luisteraars (som)"}, rangemode: "tozero"},
+          yaxis: {title: {text: "Luisteraars"}, rangemode: "tozero"},
           legend: {orientation: "h", y: -0.45},
           separators: ",.",
           hovermode: "closest",
-          annotations: selected.length ? [] : [{
+          annotations: selected.length || exactValues.some(value => value != null) ? [] : [{
             text: "Geen gegevens voor deze selectie",
             x: 0.5, y: 0.5, xref: "paper", yref: "paper", showarrow: false
           }]
@@ -168,6 +202,12 @@ plot_ly(
     data = list(
       rows_json = as.character(jsonlite::toJSON(
         as.data.frame(cijfers),
+        dataframe = "rows",
+        auto_unbox = TRUE,
+        na = "null"
+      )),
+      unique_json = as.character(jsonlite::toJSON(
+        as.data.frame(unieke_luisteraars),
         dataframe = "rows",
         auto_unbox = TRUE,
         na = "null"
