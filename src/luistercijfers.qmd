@@ -60,26 +60,17 @@ Maak een selectie leeg om alle waarden te tonen.
 
 **Leeswijzer**
 
-Luisteraars is de som van de aangeleverde cijfers (`unique_ips_sum`) per maand,
-programma en bron. Dezelfde luisteraar kan bij
-meerdere uitzendingen meetellen.
+`Luisteraars` is het totaal aantal IP-adressen per maand, programma en bron.
+Dezelfde luisteraar kan bij meerdere uitzendingen meetellen.
 
-Voor `cz_on_demand` is luisteraars het aangeleverde
-maandcijfer. Uitzenduren en luisteruren zijn daarvoor
-niet beschikbaar.
+Voor `cz_on_demand` zijn uitzenduren en luisteruren niet beschikbaar.
 
-De grafiek telt de geselecteerde programma’s per maand en bron op.
-Ook daarbij kan dezelfde luisteraar meerdere keren meetellen.
-De grijze gestippelde lijn met ruitvormige punten toont het exacte aantal
-unieke luisteraars per maand over alle bronnen en programma’s samen.
-Deze reeks volgt alleen de maandselectie; bij een selectie op programma
-of bron blijft het totale maandbereik als referentie zichtbaar.
+De grijze stippellijn toont het exacte aantal unieke luisteraars 
+per maand over alle bronnen en programma’s samen.
+
 De zoekbalk in de tabel filtert alleen de tabel.
 
 Een streepje betekent: onbekend of niet van toepassing.
-
-Oktober 2026 bevat gegevens tot en met 25 oktober
-om 13:00.
 
 ## Column
 
