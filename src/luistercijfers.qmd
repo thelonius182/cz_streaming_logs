@@ -171,6 +171,7 @@ plot_ly(
             color: "#808080", size: 10, symbol: "diamond",
             line: {color: "#FFFFFF", width: 1}
           },
+          hoverlabel: {font: {color: "#FFFFFF"}},
           hovertemplate: "%{x}<br>Unieke luisteraars: %{y:,.0f}<extra>Exact maandtotaal · alle bronnen en programma’s</extra>"
         });
         const layout = {
