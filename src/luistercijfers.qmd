@@ -257,9 +257,13 @@ datatable(
 ## {.sidebar}
 
 ```{r}
-kwartaalcijfers <- readRDS(
-  path.expand("~/Documents/cz_stats_data/cz_stats_quarterly.RDS")
-)
+kwartaalcijfers <- dplyr::bind_rows(
+  readRDS(path.expand("~/Documents/cz_stats_data/cz_stats_quarterly.RDS")) |>
+    dplyr::mutate(stream = "Alle bronnen"),
+  readRDS(path.expand("~/Documents/cz_stats_data/cz_stats_quarterly_by_stream.RDS"))
+) |>
+  dplyr::select(kwartaal, redactie, stream, maanden,
+                unique_ips_sum, bc_hours, tot_hours)
 
 kwartaal_gedeeld <- SharedData$new(
   kwartaalcijfers,
@@ -282,8 +286,23 @@ filter_select(
 )
 ```
 
-Selecteer één of meer waarden.
-Maak een selectie leeg om alle waarden te tonen.
+```{r}
+bronnen <- c("Alle bronnen", sort(setdiff(unique(kwartaalcijfers$stream), "Alle bronnen")))
+
+htmltools::tags$div(
+  class = "form-group",
+  htmltools::tags$label(`for` = "kwartaal-bron", "Bron"),
+  htmltools::tags$select(
+    id = "kwartaal-bron",
+    class = "form-select",
+    lapply(bronnen, \(bron) htmltools::tags$option(value = bron, bron))
+  )
+)
+```
+
+Selecteer één of meer kwartalen en redacties.
+Maak een selectie leeg om alle kwartalen of redacties te tonen.
+Kies één bron of 'Alle bronnen'.
 
 **Leeswijzer**
 
@@ -296,7 +315,7 @@ stationstotaal. Titels zonder koppeling staan onder 'Niet gekoppeld'.
 De generieke waarden `themakanaal` en `on_demand` zijn niet opgenomen
 in het kwartaaloverzicht.
 
-Uitzenduren en luisteruren zijn opgeteld over de bronnen, exclusief OnDemand.
+Bij 'Alle bronnen' zijn uitzenduren en luisteruren opgeteld over de bronnen, exclusief OnDemand. Voor OnDemand zijn beide niet beschikbaar.
 
 Maanden geeft het aantal beschikbare maanden in het kwartaal aan (maximaal 3).
 
@@ -313,11 +332,28 @@ datatable(
   selection = "none",
   extensions = "Buttons",
   colnames = c(
-    "Kwartaal", "Redactie", "Maanden",
+    "Kwartaal", "Redactie", "Bron", "Maanden",
     "Luisteraars", "Uitzenduren", "Luisteruren"
+  ),
+  callback = JS(
+    "const selector = '#kwartaal-bron';",
+    "function filterSource() {",
+    "  const source = $(selector).val() || 'Alle bronnen';",
+    "  const pattern = '^' + $.fn.dataTable.util.escapeRegex(source) + '$';",
+    "  table.column(2).search(pattern, true, false).draw();",
+    "}",
+    "$(document).off('change.czQuarterSource', selector)",
+    "  .on('change.czQuarterSource', selector, filterSource);",
+    "filterSource();",
+    "return table;"
   ),
   options = list(
     dom = "Blfrtip",
+    searchCols = list(
+      NULL, NULL,
+      list(search = "^Alle bronnen$", regex = TRUE, smart = FALSE),
+      NULL, NULL, NULL, NULL
+    ),
     buttons = list(
       list(
         extend = "excel",
@@ -335,7 +371,7 @@ datatable(
     scrollX = TRUE,
     order = list(list(0, "desc"), list(1, "asc")),
     columnDefs = list(
-      list(targets = c(3, 4, 5), defaultContent = "\u2014")
+      list(targets = c(4, 5, 6), defaultContent = "\u2014")
     ),
     language = list(
       search = "Zoeken:",
