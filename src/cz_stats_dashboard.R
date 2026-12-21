@@ -234,6 +234,21 @@ cz_stats_by_desk <- bind_rows(
       na_matches = "never"
     )
 ) |>
+  # World of Jazz mag niet aan KLASSIEK of OUD worden gekoppeld.
+  mutate(
+    redactie = if_else(
+      str_starts(coalesce(stream, ""), "woj_") &
+        redactie %in% c("KLASSIEK", "OUD"),
+      NA_character_,
+      redactie
+    )
+  ) |>
+  # Behoud alleen een ontbrekende koppeling als er geen geldige overblijft.
+  filter(
+    !is.na(redactie) | all(is.na(redactie)),
+    .by = c(source_month, pgm_title, stream)
+  ) |>
+  distinct() |>
   mutate(kwartaal = quarter_for_month(source_month))
 
 # Toon titels en themakanalen zonder koppeling, zodat ze niet ongemerkt verdwijnen.
