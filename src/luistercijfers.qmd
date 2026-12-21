@@ -298,11 +298,13 @@ Maak een selectie leeg om alle waarden te tonen.
 Luisteraars is de som van de IP-aantallen, niet het aantal unieke
 luisteraars per kwartaal.
 
-Titels die bij meerdere redacties horen, tellen volledig mee bij elke
-redactie. De totalen per redactie zijn daarom niet optelbaar tot een
-stationstotaal. Titels zonder koppeling staan onder 'Niet gekoppeld'.
-De generieke waarden `themakanaal` en `on_demand` zijn niet opgenomen
-in het kwartaaloverzicht.
+Titels en themakanalen die bij meerdere redacties horen, tellen volledig
+mee bij elke redactie. De totalen per redactie zijn daarom niet optelbaar
+tot een stationstotaal. Cijfers zonder redactiekoppeling, waaronder
+`overige_themakanalen`, staan onder 'Niet gekoppeld'.
+
+Themakanalen worden op basis van de bron aan redacties gekoppeld.
+De generieke waarde `on_demand` is niet opgenomen in het kwartaaloverzicht.
 
 Voor OnDemand zijn uitzenduren en luisteruren niet beschikbaar.
 
