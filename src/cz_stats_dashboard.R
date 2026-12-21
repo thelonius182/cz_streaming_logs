@@ -188,26 +188,77 @@ quarters <- files |>
   transmute(kwartaal = quarter_for_month(source_month)) |>
   count(kwartaal, name = "maanden")
 
-cz_stats_by_desk <- cz_stats_monthly |>
+# Themakanalen hebben geen programmatitel; koppel de bron aan redacties.
+theme_channels_by_desk <- tribble(
+  ~stream,                      ~redactie,
+  "themakanaal_bach",             "OUD",
+  "themakanaal_barok",            "OUD",
+  "themakanaal_chanson",          "CROSSLINKS",
+  "themakanaal_chanson",          "RAAKVLAKKEN",
+  "themakanaal_film",             "RAAKVLAKKEN",
+  "themakanaal_gehoorde_stilte",  "CROSSLINKS",
+  "themakanaal_gregoriaans",      "OUD",
+  "themakanaal_hardbop",          "JAZZ",
+  "themakanaal_hedendaags",       "HEDENDAAGS",
+  "themakanaal_jazz",             "JAZZ",
+  "themakanaal_jazznotjazz",      "JAZZ",
+  "themakanaal_klassiek",         "KLASSIEK",
+  "themakanaal_orientexpress",    "WERELD",
+  "themakanaal_oude_muziek",      "OUD",
+  "themakanaal_wereldmuziek",     "WERELD",
+  "overige_themakanalen",         "Niet gekoppeld"
+) |>
+  distinct()
+
+# De generieke waarde on_demand is geen programmatitel.
+cz_stats_for_desk <- cz_stats_monthly |>
   mutate(title_key = normalize_title(pgm_title)) |>
-  # Dit zijn geen programmatitels; behoud ze alleen in het maandoverzicht.
-  filter(!title_key %in% c("themakanaal", "on_demand")) |>
-  left_join(
-    titles_by_desk,
-    by = c("source_month", "title_key"),
-    relationship = "many-to-many",
-    na_matches = "never"
+  filter(!title_key %in% "on_demand")
+
+# Koppel gewone programmatitels per maand; koppel themakanalen via de bron.
+cz_stats_by_desk <- bind_rows(
+  cz_stats_for_desk |>
+    filter(!title_key %in% "themakanaal") |>
+    left_join(
+      titles_by_desk,
+      by = c("source_month", "title_key"),
+      relationship = "many-to-many",
+      na_matches = "never"
+    ),
+  cz_stats_for_desk |>
+    filter(title_key == "themakanaal") |>
+    left_join(
+      theme_channels_by_desk,
+      by = "stream",
+      relationship = "many-to-many",
+      na_matches = "never"
+    )
+) |>
+  # World of Jazz mag niet aan KLASSIEK of OUD worden gekoppeld.
+  mutate(
+    redactie = if_else(
+      str_starts(coalesce(stream, ""), "woj_") &
+        redactie %in% c("KLASSIEK", "OUD"),
+      NA_character_,
+      redactie
+    )
   ) |>
+  # Behoud alleen een ontbrekende koppeling als er geen geldige overblijft.
+  filter(
+    !is.na(redactie) | all(is.na(redactie)),
+    .by = c(source_month, pgm_title, stream)
+  ) |>
+  distinct() |>
   mutate(kwartaal = quarter_for_month(source_month))
 
-# Toon titels zonder koppeling, zodat ze niet ongemerkt verdwijnen.
+# Toon titels en themakanalen zonder koppeling, zodat ze niet ongemerkt verdwijnen.
 unmapped_titles <- cz_stats_by_desk |>
   filter(is.na(redactie)) |>
-  distinct(source_month, pgm_title) |>
-  arrange(source_month, pgm_title)
+  distinct(source_month, pgm_title, stream) |>
+  arrange(source_month, pgm_title, stream)
 
 if (nrow(unmapped_titles) > 0) {
-  message("Titels zonder redactie (per maand):")
+  message("Titels of themakanalen zonder redactie (per maand):")
   print(unmapped_titles, n = Inf)
 }
 
@@ -217,17 +268,31 @@ sum_hours <- function(x, stream) {
   if (length(x) == 0L) NA_real_ else sum_complete(x)
 }
 
-cz_stats_quarterly <- cz_stats_by_desk |>
-  mutate(redactie = coalesce(redactie, "Niet gekoppeld")) |>
-  summarise(
-    unique_ips_sum = sum_complete(unique_ips_sum),
-    bc_hours = sum_hours(bc_hours, stream),
-    tot_hours = sum_hours(tot_hours, stream),
-    .by = c(kwartaal, redactie)
-  ) |>
-  left_join(quarters, by = "kwartaal", relationship = "many-to-one") |>
-  select(kwartaal, redactie, maanden, unique_ips_sum, bc_hours, tot_hours) |>
-  arrange(desc(kwartaal), redactie)
+summarise_quarterly <- function(data, group_cols) {
+  data |>
+    mutate(redactie = coalesce(redactie, "Niet gekoppeld")) |>
+    summarise(
+      unique_ips_sum = sum_complete(unique_ips_sum),
+      bc_hours = sum_hours(bc_hours, stream),
+      tot_hours = sum_hours(tot_hours, stream),
+      .by = all_of(group_cols)
+    ) |>
+    left_join(quarters, by = "kwartaal", relationship = "many-to-one") |>
+    select(kwartaal, redactie, any_of("stream"), maanden,
+           unique_ips_sum, bc_hours, tot_hours) |>
+    arrange(desc(kwartaal), redactie)
+}
+
+cz_stats_quarterly <- summarise_quarterly(
+  cz_stats_by_desk,
+  c("kwartaal", "redactie")
+)
+
+cz_stats_quarterly_by_stream <- summarise_quarterly(
+  cz_stats_by_desk,
+  c("kwartaal", "redactie", "stream")
+) |>
+  arrange(desc(kwartaal), redactie, stream)
 
 # Deze bestanden worden door luistercijfers.qmd ingelezen.
 saveRDS(
@@ -243,6 +308,11 @@ saveRDS(
 saveRDS(
   cz_stats_quarterly,
   file.path(data_dir, "cz_stats_quarterly.RDS")
+)
+
+saveRDS(
+  cz_stats_quarterly_by_stream,
+  file.path(data_dir, "cz_stats_quarterly_by_stream.RDS")
 )
 
 cz_stats_monthly |>

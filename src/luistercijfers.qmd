@@ -258,7 +258,7 @@ datatable(
 
 ```{r}
 kwartaalcijfers <- readRDS(
-  path.expand("~/Documents/cz_stats_data/cz_stats_quarterly.RDS")
+  path.expand("~/Documents/cz_stats_data/cz_stats_quarterly_by_stream.RDS")
 )
 
 kwartaal_gedeeld <- SharedData$new(
@@ -282,7 +282,15 @@ filter_select(
 )
 ```
 
-Selecteer één of meer waarden.
+```{r}
+filter_select(
+  "kwartaal-bron", "Bron", kwartaal_gedeeld,
+  ~stream,
+  multiple = TRUE
+)
+```
+
+Selecteer één of meer kwartalen, redacties en bronnen.
 Maak een selectie leeg om alle waarden te tonen.
 
 **Leeswijzer**
@@ -290,21 +298,15 @@ Maak een selectie leeg om alle waarden te tonen.
 Luisteraars is de som van de IP-aantallen, niet het aantal unieke
 luisteraars per kwartaal.
 
-Titels die bij meerdere redacties horen, tellen volledig mee bij elke
-redactie. De totalen per redactie zijn daarom niet optelbaar tot een
-stationstotaal. Titels zonder koppeling staan onder 'Niet gekoppeld'.
-De generieke waarden `themakanaal` en `on_demand` zijn niet opgenomen
-in het kwartaaloverzicht.
+Titels en themakanalen die bij meerdere redacties horen, tellen volledig
+mee bij elke redactie. De totalen per redactie zijn daarom niet optelbaar
+tot een stationstotaal. 
 
-Uitzenduren en luisteruren zijn opgeteld over de bronnen, exclusief OnDemand.
-
-Maanden geeft het aantal beschikbare maanden in het kwartaal aan (maximaal 3).
-
-Een streepje betekent: onbekend of niet van toepassing.
+Voor OnDemand zijn uitzenduren en luisteruren niet beschikbaar.
 
 ## Column
 
-### Kwartaalcijfers per redactie
+### Kwartaalcijfers per redactie en bron
 
 ```{r}
 datatable(
@@ -313,7 +315,7 @@ datatable(
   selection = "none",
   extensions = "Buttons",
   colnames = c(
-    "Kwartaal", "Redactie", "Maanden",
+    "Kwartaal", "Redactie", "Bron", "Maanden",
     "Luisteraars", "Uitzenduren", "Luisteruren"
   ),
   options = list(
@@ -333,9 +335,9 @@ datatable(
     pageLength = 25,
     lengthMenu = c(10, 25, 50, 100),
     scrollX = TRUE,
-    order = list(list(0, "desc"), list(1, "asc")),
+    order = list(list(0, "desc"), list(1, "asc"), list(2, "asc")),
     columnDefs = list(
-      list(targets = c(3, 4, 5), defaultContent = "\u2014")
+      list(targets = c(4, 5, 6), defaultContent = "\u2014")
     ),
     language = list(
       search = "Zoeken:",
