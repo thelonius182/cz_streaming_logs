@@ -300,18 +300,9 @@ luisteraars per kwartaal.
 
 Titels en themakanalen die bij meerdere redacties horen, tellen volledig
 mee bij elke redactie. De totalen per redactie zijn daarom niet optelbaar
-tot een stationstotaal. Cijfers zonder redactiekoppeling, waaronder
-`overige_themakanalen`, staan onder 'Niet gekoppeld'.
-
-Voor bronnen die beginnen met `woj_` worden KLASSIEK en OUD uitgesloten.
-Themakanalen worden op basis van de bron aan redacties gekoppeld.
-De generieke waarde `on_demand` is niet opgenomen in het kwartaaloverzicht.
+tot een stationstotaal. 
 
 Voor OnDemand zijn uitzenduren en luisteruren niet beschikbaar.
-
-Maanden geeft het aantal beschikbare maanden in het kwartaal aan (maximaal 3).
-
-Een streepje betekent: onbekend of niet van toepassing.
 
 ## Column
 
