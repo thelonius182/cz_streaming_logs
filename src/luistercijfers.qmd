@@ -251,3 +251,111 @@ datatable(
     dec.mark = ","
   )
 ```
+
+# Kwartaaloverzicht
+
+## {.sidebar}
+
+```{r}
+kwartaalcijfers <- readRDS(
+  path.expand("~/Documents/cz_stats_data/cz_stats_quarterly.RDS")
+)
+
+kwartaal_gedeeld <- SharedData$new(
+  kwartaalcijfers,
+  key = as.character(seq_len(nrow(kwartaalcijfers))),
+  group = "kwartaalcijfers"
+)
+
+filter_select(
+  "kwartaal", "Kwartaal", kwartaal_gedeeld,
+  ~kwartaal,
+  multiple = TRUE
+)
+```
+
+```{r}
+filter_select(
+  "redactie", "Redactie", kwartaal_gedeeld,
+  ~redactie,
+  multiple = TRUE
+)
+```
+
+Selecteer één of meer waarden.
+Maak een selectie leeg om alle waarden te tonen.
+
+**Leeswijzer**
+
+Luisteraars is de som van de IP-aantallen, niet het aantal unieke
+luisteraars per kwartaal.
+
+Titels die bij meerdere redacties horen, tellen volledig mee bij elke
+redactie. De totalen per redactie zijn daarom niet optelbaar tot een
+stationstotaal. Titels zonder koppeling staan onder 'Niet gekoppeld'.
+
+Uitzenduren en luisteruren zijn opgeteld over de bronnen, exclusief OnDemand.
+
+Maanden geeft het aantal beschikbare maanden in het kwartaal aan (maximaal 3).
+
+Een streepje betekent: onbekend of niet van toepassing.
+
+## Column
+
+### Kwartaalcijfers per redactie
+
+```{r}
+datatable(
+  kwartaal_gedeeld,
+  rownames = FALSE,
+  selection = "none",
+  extensions = "Buttons",
+  colnames = c(
+    "Kwartaal", "Redactie", "Maanden",
+    "Luisteraars", "Uitzenduren", "Luisteruren"
+  ),
+  options = list(
+    dom = "Blfrtip",
+    buttons = list(
+      list(
+        extend = "excelHtml5",
+        text = "Download Excel",
+        filename = "luistercijfers_per_kwartaal",
+        title = NULL,
+        exportOptions = list(
+          orthogonal = "export",
+          modifier = list(search = "applied", page = "all")
+        )
+      )
+    ),
+    pageLength = 25,
+    lengthMenu = c(10, 25, 50, 100),
+    scrollX = TRUE,
+    order = list(list(0, "desc"), list(1, "asc")),
+    columnDefs = list(
+      list(targets = c(3, 4, 5), defaultContent = "\u2014")
+    ),
+    language = list(
+      search = "Zoeken:",
+      lengthMenu = "Toon _MENU_ rijen",
+      info = "_START_–_END_ van _TOTAL_ rijen",
+      infoEmpty = "Geen rijen",
+      infoFiltered = "(uit _MAX_ rijen)",
+      zeroRecords = "Geen resultaten",
+      emptyTable = "Geen gegevens",
+      paginate = list(
+        first = "Eerste",
+        previous = "Vorige",
+        "next" = "Volgende",
+        last = "Laatste"
+      )
+    )
+  )
+) |>
+  formatRound(
+    columns = c("bc_hours", "tot_hours"),
+    digits = 1,
+    mark = ".",
+    dec.mark = ","
+  )
+```

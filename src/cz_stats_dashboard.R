@@ -14,7 +14,8 @@ month_starts <- seq.Date(
 files <- tibble(
   source_month = format(month_starts, "%Y-%m"),
   path = file.path(data_dir, source_month, "cz_stats_merged.RDS"),
-  unique_ips_path = file.path(data_dir, source_month, "cz_stats_unique_ips.RDS")
+  unique_ips_path = file.path(data_dir, source_month, "cz_stats_unique_ips.RDS"),
+  desk_path = file.path(data_dir, source_month, "titel-genre koppeling.txt")
 )
 
 # Stop als een maandbestand ontbreekt.
@@ -104,7 +105,110 @@ cz_stats_monthly <- cz_stats_12m |>
   ) |>
   arrange(source_month, pgm_title, stream)
 
-# Dit bestand wordt door luistercijfers.qmd ingelezen.
+# Gebruik per maand dezelfde koppeling als in het werkblad genres_en_redacties.
+normalize_title <- function(x) {
+  x |>
+    str_replace_all("&amp;", "&") |>
+    str_squish() |>
+    str_to_lower()
+}
+
+titles_by_desk <- map2(
+  files$desk_path,
+  files$source_month,
+  \(path, month) {
+    if (file.exists(path)) {
+      koppeling <- read_tsv(
+        path,
+        col_types = cols(.default = col_character()),
+        show_col_types = FALSE
+      )
+    } else {
+      # Gebruik het Excel-rapport als het oorspronkelijke koppelbestand ontbreekt.
+      reports <- list.files(
+        file.path(dirname(path), "reports"),
+        pattern = "^cz_stats_merged.*[.]xlsx$",
+        full.names = TRUE
+      )
+
+      if (length(reports) != 1L) {
+        stop(
+          "Geen titel-redactiekoppeling of precies één Excel-rapport voor ",
+          month, ": ", path, call. = FALSE
+        )
+      }
+
+      koppeling <- openxlsx::read.xlsx(reports[[1]], sheet = "genres_en_redacties")
+    }
+
+    if (!all(c("titel", "redactie") %in% names(koppeling))) {
+      stop("Verwacht kolommen titel en redactie in: ", path, call. = FALSE)
+    }
+
+    koppeling |>
+      transmute(
+        source_month = month,
+        title_key = normalize_title(titel),
+        redactie = str_squish(redactie)
+      ) |>
+      filter(!is.na(title_key), title_key != "",
+             !is.na(redactie), redactie != "")
+  }
+) |>
+  list_rbind() |>
+  distinct()
+
+# Een titel kan aan meerdere redacties gekoppeld zijn.
+# Iedere redactie krijgt het volledige cijfer; dubbele koppelingen tellen niet mee.
+quarter_for_month <- function(source_month) {
+  month_date <- ym(source_month)
+  paste0(year(month_date), "-Q", quarter(month_date))
+}
+
+quarters <- files |>
+  transmute(kwartaal = quarter_for_month(source_month)) |>
+  count(kwartaal, name = "maanden")
+
+cz_stats_by_desk <- cz_stats_monthly |>
+  mutate(title_key = normalize_title(pgm_title)) |>
+  left_join(
+    titles_by_desk,
+    by = c("source_month", "title_key"),
+    relationship = "many-to-many",
+    na_matches = "never"
+  ) |>
+  mutate(kwartaal = quarter_for_month(source_month))
+
+# Toon titels zonder koppeling, zodat ze niet ongemerkt verdwijnen.
+unmapped_titles <- cz_stats_by_desk |>
+  filter(is.na(redactie)) |>
+  distinct(source_month, pgm_title) |>
+  arrange(source_month, pgm_title)
+
+if (nrow(unmapped_titles) > 0) {
+  message("Titels zonder redactie (per maand):")
+  print(unmapped_titles, n = Inf)
+}
+
+# OnDemand telt alleen mee voor luisteraars. Uren worden over bronnen opgeteld.
+sum_hours <- function(x, stream) {
+  x <- x[!stream %in% c("cz_on_demand", "woj_on_demand")]
+  if (length(x) == 0L) NA_real_ else sum_complete(x)
+}
+
+cz_stats_quarterly <- cz_stats_by_desk |>
+  mutate(redactie = coalesce(redactie, "Niet gekoppeld")) |>
+  summarise(
+    unique_ips_sum = sum_complete(unique_ips_sum),
+    bc_hours = sum_hours(bc_hours, stream),
+    tot_hours = sum_hours(tot_hours, stream),
+    .by = c(kwartaal, redactie)
+  ) |>
+  left_join(quarters, by = "kwartaal", relationship = "many-to-one") |>
+  select(kwartaal, redactie, maanden, unique_ips_sum, bc_hours, tot_hours) |>
+  arrange(desc(kwartaal), redactie)
+
+# Deze bestanden worden door luistercijfers.qmd ingelezen.
 saveRDS(
   cz_stats_monthly,
   file.path(data_dir, "cz_stats_monthly.RDS")
@@ -115,5 +219,13 @@ saveRDS(
   file.path(data_dir, "cz_stats_unique_ips_monthly.RDS")
 )
 
+saveRDS(
+  cz_stats_quarterly,
+  file.path(data_dir, "cz_stats_quarterly.RDS")
+)
+
 cz_stats_monthly |>
   print(n = 20)
+
+cz_stats_quarterly |>
+  print(n = Inf)
