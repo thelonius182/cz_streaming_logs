@@ -303,6 +303,7 @@ mee bij elke redactie. De totalen per redactie zijn daarom niet optelbaar
 tot een stationstotaal. Cijfers zonder redactiekoppeling, waaronder
 `overige_themakanalen`, staan onder 'Niet gekoppeld'.
 
+Voor bronnen die beginnen met `woj_` worden KLASSIEK en OUD uitgesloten.
 Themakanalen worden op basis van de bron aan redacties gekoppeld.
 De generieke waarde `on_demand` is niet opgenomen in het kwartaaloverzicht.
 
