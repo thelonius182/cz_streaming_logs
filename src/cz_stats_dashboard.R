@@ -158,6 +158,25 @@ titles_by_desk <- map2(
   list_rbind() |>
   distinct()
 
+# Aanvullende koppelingen voor titels die in een maand niet gekoppeld zijn.
+extra_titles_by_desk <- tribble(
+  ~titel,                              ~redactie,
+  "Concertzender 40 jaar",              "KLASSIEK",
+  "Live Forms",                         "CROSSLINKS",
+  "Schatgraven",                        "KLASSIEK",
+  "Miles & Coltrane at 100: Specials",  "JAZZ",
+  "Holland Pop Festival 1970",          "CROSSLINKS"
+) |>
+  transmute(title_key = normalize_title(titel), redactie)
+
+titles_by_desk <- bind_rows(
+  titles_by_desk,
+  tibble(source_month = files$source_month) |>
+    cross_join(extra_titles_by_desk) |>
+    anti_join(titles_by_desk, by = c("source_month", "title_key"))
+) |>
+  distinct()
+
 # Een titel kan aan meerdere redacties gekoppeld zijn.
 # Iedere redactie krijgt het volledige cijfer; dubbele koppelingen tellen niet mee.
 quarter_for_month <- function(source_month) {
@@ -171,6 +190,8 @@ quarters <- files |>
 
 cz_stats_by_desk <- cz_stats_monthly |>
   mutate(title_key = normalize_title(pgm_title)) |>
+  # Dit zijn geen programmatitels; behoud ze alleen in het maandoverzicht.
+  filter(!title_key %in% c("themakanaal", "on_demand")) |>
   left_join(
     titles_by_desk,
     by = c("source_month", "title_key"),

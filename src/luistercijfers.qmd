@@ -293,6 +293,8 @@ luisteraars per kwartaal.
 Titels die bij meerdere redacties horen, tellen volledig mee bij elke
 redactie. De totalen per redactie zijn daarom niet optelbaar tot een
 stationstotaal. Titels zonder koppeling staan onder 'Niet gekoppeld'.
+De generieke waarden `themakanaal` en `on_demand` zijn niet opgenomen
+in het kwartaaloverzicht.
 
 Uitzenduren en luisteruren zijn opgeteld over de bronnen, exclusief OnDemand.
 
