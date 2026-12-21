@@ -320,7 +320,7 @@ datatable(
     dom = "Blfrtip",
     buttons = list(
       list(
-        extend = "excelHtml5",
+        extend = "excel",
         text = "Download Excel",
         filename = "luistercijfers_per_kwartaal",
         title = NULL,
