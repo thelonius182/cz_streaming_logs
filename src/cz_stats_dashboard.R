@@ -217,17 +217,31 @@ sum_hours <- function(x, stream) {
   if (length(x) == 0L) NA_real_ else sum_complete(x)
 }
 
-cz_stats_quarterly <- cz_stats_by_desk |>
-  mutate(redactie = coalesce(redactie, "Niet gekoppeld")) |>
-  summarise(
-    unique_ips_sum = sum_complete(unique_ips_sum),
-    bc_hours = sum_hours(bc_hours, stream),
-    tot_hours = sum_hours(tot_hours, stream),
-    .by = c(kwartaal, redactie)
-  ) |>
-  left_join(quarters, by = "kwartaal", relationship = "many-to-one") |>
-  select(kwartaal, redactie, maanden, unique_ips_sum, bc_hours, tot_hours) |>
-  arrange(desc(kwartaal), redactie)
+summarise_quarterly <- function(data, group_cols) {
+  data |>
+    mutate(redactie = coalesce(redactie, "Niet gekoppeld")) |>
+    summarise(
+      unique_ips_sum = sum_complete(unique_ips_sum),
+      bc_hours = sum_hours(bc_hours, stream),
+      tot_hours = sum_hours(tot_hours, stream),
+      .by = all_of(group_cols)
+    ) |>
+    left_join(quarters, by = "kwartaal", relationship = "many-to-one") |>
+    select(kwartaal, redactie, any_of("stream"), maanden,
+           unique_ips_sum, bc_hours, tot_hours) |>
+    arrange(desc(kwartaal), redactie)
+}
+
+cz_stats_quarterly <- summarise_quarterly(
+  cz_stats_by_desk,
+  c("kwartaal", "redactie")
+)
+
+cz_stats_quarterly_by_stream <- summarise_quarterly(
+  cz_stats_by_desk,
+  c("kwartaal", "redactie", "stream")
+) |>
+  arrange(desc(kwartaal), redactie, stream)
 
 # Deze bestanden worden door luistercijfers.qmd ingelezen.
 saveRDS(
@@ -243,6 +257,11 @@ saveRDS(
 saveRDS(
   cz_stats_quarterly,
   file.path(data_dir, "cz_stats_quarterly.RDS")
+)
+
+saveRDS(
+  cz_stats_quarterly_by_stream,
+  file.path(data_dir, "cz_stats_quarterly_by_stream.RDS")
 )
 
 cz_stats_monthly |>
